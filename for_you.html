@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Один важный вопрос</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #ffafbd, #ffc3a0);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #333;
+            overflow: hidden;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 40px 30px;
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 90%;
+            width: 380px;
+            transition: all 0.5s ease;
+            z-index: 10;
+            position: relative;
+        }
+
+        h1 { font-size: 22px; margin-bottom: 15px; font-weight: 600; color: #2c3e50; }
+        p { font-size: 18px; color: #555; margin-bottom: 25px; }
+
+        .buttons-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            position: relative;
+            min-height: 60px;
+        }
+
+        .btn {
+            padding: 14px 36px;
+            border: none;
+            border-radius: 50px;
+            font-size: 17px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
+        .btn:active { transform: scale(0.95); }
+        
+        .btn-yes { 
+            background: linear-gradient(135deg, #ff758c, #ff7eb3); 
+            color: white; 
+            box-shadow: 0 4px 15px rgba(255, 117, 140, 0.4);
+        }
+        
+        .btn-no { 
+            background: #f0f0f0; 
+            color: #888;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden { display: none; }
+        
+        input[type="date"], input[type="time"] {
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+            margin: 10px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .success-text { font-size: 22px; color: #ff758c; font-weight: bold; }
+        
+        .funny-message {
+            color: #ff758c;
+            font-weight: 500;
+            font-size: 16px;
+            margin-top: 15px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        .funny-message.show { opacity: 1; }
+
+        #jumpZone {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        iframe[src*="netlify"] { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Экран 1: Вопрос -->
+    <div class="card" id="screen1">
+        <h1>Привет! У меня есть вопрос...</h1>
+        <p>Пойдешь со мной на свидание?</p>
+        
+        <div class="buttons-row">
+            <button class="btn btn-yes" onclick="handleYes()">Да, конечно!</button>
+            <button class="btn btn-no" id="noBtn">Нет</button>
+        </div>
+        
+        <div class="funny-message" id="funnyMsg">Неправильный ответ! 😜<br>Кажется, у тебя не осталось выбора.</div>
+    </div>
+
+    <!-- Экран 2: Выбор даты -->
+    <div class="card hidden" id="screen2">
+        <h1>Клянись🤍</h1>
+        <p>Давай выберем время</p>
+        <p>(подсказка 28.11.2026 в 22:00)</p>
+        <input type="date" id="dateInput">
+        <input type="time" id="timeInput">
+        <br>
+        <button class="btn btn-yes" onclick="finish()">Подтвердить</button>
+    </div>
+
+    <!-- Экран 3: Успех -->
+    <div class="card hidden" id="screen3">
+        <h1 class="success-text">Договорились! ✨</h1>
+        <p>Я очень рад. Жду тебя <span id="finalDate"></span>.<br>Будет красиво!</p>
+    </div>
+
+    <!-- Зона прыжков -->
+    <div id="jumpZone"></div>
+
+    <script>
+        // ===== НАСТРОЙКИ TELEGRAM =====
+        const TELEGRAM_BOT_TOKEN = '9166405322:AAHe3zAx4r6hdUc8p2I9qnwKxKcRDwg-Vbw';
+        const TELEGRAM_CHAT_ID = '1065850519';
+        // ==============================
+
+        const noBtn = document.getElementById('noBtn');
+        const jumpZone = document.getElementById('jumpZone');
+        const funnyMsg = document.getElementById('funnyMsg');
+        let noAttempts = 0;
+        const maxAttempts = 3;
+        let isRunning = false;
+
+        async function sendTelegramMessage(text) {
+            const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: TELEGRAM_CHAT_ID,
+                        text: text,
+                        parse_mode: 'HTML'
+                    })
+                });
+                const data = await response.json();
+                if (!data.ok) {
+                    console.error('Telegram API error:', data);
+                }
+            } catch (error) {
+                console.error('Ошибка отправки в Telegram:', error);
+            }
+        }
+
+        function showScreen(num) {
+            document.querySelectorAll('.card').forEach(c => c.classList.add('hidden'));
+            document.getElementById('screen' + num).classList.remove('hidden');
+        }
+
+        function handleYes() {
+            sendTelegramMessage('💕 Она нажала "Да"! Переходим к выбору даты...');
+            showScreen(2);
+        }
+
+        function runAway(event) {
+            if (isRunning) {
+                event.preventDefault();
+            }
+            
+            if (noAttempts >= maxAttempts) return;
+
+            noAttempts++;
+
+            if (!isRunning) {
+                isRunning = true;
+                jumpZone.appendChild(noBtn);
+                noBtn.style.position = 'absolute';
+                noBtn.style.margin = '0';
+                noBtn.style.zIndex = '101';
+                noBtn.style.pointerEvents = 'auto';
+                
+                const zoneWidth = jumpZone.offsetWidth;
+                const zoneHeight = jumpZone.offsetHeight;
+                const btnWidth = noBtn.offsetWidth;
+                const btnHeight = noBtn.offsetHeight;
+                
+                noBtn.style.left = ((zoneWidth - btnWidth) / 2) + 'px';
+                noBtn.style.top = ((zoneHeight - btnHeight) / 2) + 'px';
+            }
+
+            if (noAttempts >= maxAttempts) {
+                noBtn.style.opacity = '0';
+                noBtn.style.pointerEvents = 'none';
+                setTimeout(() => {
+                    noBtn.style.display = 'none';
+                    funnyMsg.classList.add('show');
+                }, 300);
+                return;
+            }
+
+            const zoneWidth = jumpZone.offsetWidth;
+            const zoneHeight = jumpZone.offsetHeight;
+            const btnWidth = noBtn.offsetWidth;
+            const btnHeight = noBtn.offsetHeight;
+
+            const padding = 20;
+            const maxX = zoneWidth - btnWidth - padding;
+            const maxY = zoneHeight - btnHeight - padding;
+
+            const randomX = Math.max(padding, Math.floor(Math.random() * maxX));
+            const randomY = Math.max(padding, Math.floor(Math.random() * maxY));
+
+            noBtn.style.left = randomX + 'px';
+            noBtn.style.top = randomY + 'px';
+        }
+
+        noBtn.addEventListener('touchstart', runAway, { passive: false });
+        noBtn.addEventListener('mousedown', runAway);
+
+        function finish() {
+            const date = document.getElementById('dateInput').value;
+            const time = document.getElementById('timeInput').value;
+            
+            if(!date || !time) {
+                alert('Пожалуйста, выбери дату и время!');
+                return;
+            }
+
+            const formattedDate = new Date(date).toLocaleDateString('ru-RU', { 
+                day: 'numeric', 
+                month: 'long',
+                weekday: 'long'
+            });
+            document.getElementById('finalDate').innerText = `${formattedDate} в ${time}`;
+            
+            showScreen(3);
+
+            const message = `🎉 СУПЕР! Она подтвердила свидание!\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${time}`;
+            sendTelegramMessage(message);
+        }
+    </script>
+</body>
+</html>
