@@ -77,15 +77,22 @@
         }
 
         .hidden { display: none; }
-        
-        input[type="date"], input[type="time"] {
-            padding: 12px;
-            border-radius: 12px;
-            border: 1px solid #ddd;
+
+        .details {
+            background: rgba(255, 117, 140, 0.08);
+            border-radius: 16px;
+            padding: 18px;
+            margin: 15px 0 25px 0;
+            text-align: left;
+        }
+        .details p {
+            margin: 8px 0;
             font-size: 16px;
-            margin: 10px 0;
-            width: 100%;
-            box-sizing: border-box;
+            color: #444;
+        }
+        .details span {
+            font-weight: 600;
+            color: #ff758c;
         }
 
         .success-text { font-size: 22px; color: #ff758c; font-weight: bold; }
@@ -99,6 +106,16 @@
             transition: opacity 0.5s ease;
         }
         .funny-message.show { opacity: 1; }
+
+        input[type="date"], input[type="time"] {
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+            margin: 10px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
 
         #jumpZone {
             position: fixed;
@@ -115,7 +132,7 @@
 </head>
 <body>
 
-    <!-- Экран 1: Вопрос -->
+    <!-- Экран 1: Главный вопрос -->
     <div class="card" id="screen1">
         <h1>Привет! У меня есть вопрос...</h1>
         <p>Пойдешь со мной на свидание?</p>
@@ -128,21 +145,43 @@
         <div class="funny-message" id="funnyMsg">Неправильный ответ! 😜<br>Кажется, у тебя не осталось выбора.</div>
     </div>
 
-    <!-- Экран 2: Выбор даты -->
+    <!-- Экран 2: Подходит? (с твоими деталями) -->
     <div class="card hidden" id="screen2">
-        <h1>Клянись🤍</h1>
-        <p>Давай выберем время</p>
-        <p>(подсказка 28.11.2026 в 22:00)</p>
+        <h1>Отлично! 🤍</h1>
+        <p>Я уже всё спланировал. Подходит?</p>
+        <div class="details">
+            <p>📅 <span>Дата:</span> <span id="myDate"></span></p>
+            <p>⏰ <span>Время:</span> <span id="myTime"></span></p>
+            <p>📍 <span>Место:</span> <span id="myPlace"></span></p>
+        </div>
+        
+        <div class="buttons-row">
+            <button class="btn btn-yes" onclick="handleFits()">Да, подходит!</button>
+            <button class="btn btn-no" id="noBtn2" onclick="handleNotFits()">Нет, не могу</button>
+        </div>
+    </div>
+
+    <!-- Экран 3: Клянись (если подошло) -->
+    <div class="card hidden" id="screen3">
+        <h1 class="success-text">Клянись! 🤍</h1>
+        <p>Что точно придёшь и будешь улыбаться весь вечер ✨</p>
+        <p style="font-size: 40px; margin-top: 20px;">🥰</p>
+    </div>
+
+    <!-- Экран 4: Выбери свою дату (если не подошло) -->
+    <div class="card hidden" id="screen4">
+        <h1>Котёнок, выбери дату 🥺</h1>
+        <p>Когда тебе будет удобно?</p>
         <input type="date" id="dateInput">
         <input type="time" id="timeInput">
         <br>
-        <button class="btn btn-yes" onclick="finish()">Подтвердить</button>
+        <button class="btn btn-yes" onclick="handleCustomDate()">Подтвердить</button>
     </div>
 
-    <!-- Экран 3: Успех -->
-    <div class="card hidden" id="screen3">
-        <h1 class="success-text">Договорились! ✨</h1>
-        <p>Я очень рад. Жду тебя <span id="finalDate"></span>.<br>Будет красиво!</p>
+    <!-- Экран 5: Ждите подробностей -->
+    <div class="card hidden" id="screen5">
+        <h1 class="success-text">Хорошо! ✨</h1>
+        <p>Дата и время выбраны.<br>Жди подробностей! 💌</p>
     </div>
 
     <!-- Зона прыжков -->
@@ -152,7 +191,12 @@
         // ===== НАСТРОЙКИ TELEGRAM =====
         const TELEGRAM_BOT_TOKEN = '9166405322:AAHe3zAx4r6hdUc8p2I9qnwKxKcRDwg-Vbw';
         const TELEGRAM_CHAT_ID = '1065850519';
-        // ==============================
+
+        // ===== ТВОИ НАСТРОЙКИ СВИДАНИЯ (меняй тут!) =====
+        const MY_DATE = '28 ноября 2026';
+        const MY_TIME = '22:00';
+        const MY_PLACE = 'кофейня на углу';
+        // ================================================
 
         const noBtn = document.getElementById('noBtn');
         const jumpZone = document.getElementById('jumpZone');
@@ -187,11 +231,50 @@
             document.getElementById('screen' + num).classList.remove('hidden');
         }
 
+        // Экран 1 → Экран 2 (нажала "Да, конечно!")
         function handleYes() {
-            sendTelegramMessage('💕 Она нажала "Да"! Переходим к выбору даты...');
+            // Заполняем детали на экране 2
+            document.getElementById('myDate').innerText = MY_DATE;
+            document.getElementById('myTime').innerText = MY_TIME;
+            document.getElementById('myPlace').innerText = MY_PLACE;
+
+            sendTelegramMessage('💕 Она нажала "Да"! Показываем детали...');
             showScreen(2);
         }
 
+        // Экран 2 → Экран 3 (подошло)
+        function handleFits() {
+            sendTelegramMessage(`🎉 ПОДОШЛО! Она согласна на:\n📅 ${MY_DATE}\n⏰ ${MY_TIME}\n📍 ${MY_PLACE}`);
+            showScreen(3);
+        }
+
+        // Экран 2 → Экран 4 (не подошло)
+        function handleNotFits() {
+            sendTelegramMessage('😔 Не подошла дата. Предлагаем выбрать свою...');
+            showScreen(4);
+        }
+
+        // Экран 4 → Экран 5 (выбрала свою дату)
+        function handleCustomDate() {
+            const date = document.getElementById('dateInput').value;
+            const time = document.getElementById('timeInput').value;
+            
+            if(!date || !time) {
+                alert('Пожалуйста, выбери дату и время!');
+                return;
+            }
+
+            const formattedDate = new Date(date).toLocaleDateString('ru-RU', { 
+                day: 'numeric', 
+                month: 'long',
+                weekday: 'long'
+            });
+
+            sendTelegramMessage(`📅 Она выбрала свою дату:\n🗓 ${formattedDate}\n⏰ ${time}`);
+            showScreen(5);
+        }
+
+        // Убегающая кнопка (только для первого экрана)
         function runAway(event) {
             if (isRunning) {
                 event.preventDefault();
@@ -246,28 +329,6 @@
 
         noBtn.addEventListener('touchstart', runAway, { passive: false });
         noBtn.addEventListener('mousedown', runAway);
-
-        function finish() {
-            const date = document.getElementById('dateInput').value;
-            const time = document.getElementById('timeInput').value;
-            
-            if(!date || !time) {
-                alert('Пожалуйста, выбери дату и время!');
-                return;
-            }
-
-            const formattedDate = new Date(date).toLocaleDateString('ru-RU', { 
-                day: 'numeric', 
-                month: 'long',
-                weekday: 'long'
-            });
-            document.getElementById('finalDate').innerText = `${formattedDate} в ${time}`;
-            
-            showScreen(3);
-
-            const message = `🎉 СУПЕР! Она подтвердила свидание!\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${time}`;
-            sendTelegramMessage(message);
-        }
     </script>
 </body>
-</html>
+</html>   
