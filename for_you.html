@@ -11,15 +11,47 @@
             box-sizing: border-box;
         }
 
+        /* ЖИВОЙ АНИМИРОВАННЫЙ ФОН */
         body {
             font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            background: linear-gradient(135deg, #ffafbd, #ffc3a0);
+            background: linear-gradient(-45deg, #ffafbd, #ffc3a0, #ff9a9e, #fad0c4, #ffafbd);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             color: #333;
             overflow: hidden;
+            position: relative;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Плавающие сердечки */
+        .heart {
+            position: fixed;
+            bottom: -50px;
+            font-size: 24px;
+            animation: floatUp 6s ease-in infinite;
+            opacity: 0.7;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        @keyframes floatUp {
+            0% { 
+                transform: translateY(0) rotate(0deg) scale(1); 
+                opacity: 0.7; 
+            }
+            100% { 
+                transform: translateY(-110vh) rotate(360deg) scale(0.5); 
+                opacity: 0; 
+            }
         }
 
         .card {
@@ -27,7 +59,7 @@
             backdrop-filter: blur(10px);
             padding: 40px 30px;
             border-radius: 24px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
             text-align: center;
             max-width: 90%;
             width: 380px;
@@ -127,6 +159,51 @@
             pointer-events: none;
         }
 
+        /* МИНИ-ИГРА: падающие сердечки */
+        .falling-heart {
+            position: fixed;
+            top: -50px;
+            font-size: 30px;
+            cursor: pointer;
+            animation: fallDown 3s linear forwards;
+            z-index: 60;
+            user-select: none;
+            pointer-events: auto;
+            transition: transform 0.1s;
+        }
+        .falling-heart:active {
+            transform: scale(1.5);
+        }
+
+        @keyframes fallDown {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(360deg); opacity: 0.3; }
+        }
+
+        .score-display {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ff758c;
+            z-index: 70;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            border: 2px solid #ff758c;
+        }
+
+        .game-title {
+            font-size: 20px;
+            color: #ff758c;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
         iframe[src*="netlify"] { display: none !important; }
     </style>
 </head>
@@ -145,7 +222,7 @@
         <div class="funny-message" id="funnyMsg">Неправильный ответ! 😜<br>Кажется, у тебя не осталось выбора.</div>
     </div>
 
-    <!-- Экран 2: Подходит? (с твоими деталями) -->
+    <!-- Экран 2: Подходит? -->
     <div class="card hidden" id="screen2">
         <h1>Отлично! 🤍</h1>
         <p>Я уже всё спланировал. Подходит?</p>
@@ -157,19 +234,26 @@
         
         <div class="buttons-row">
             <button class="btn btn-yes" onclick="handleFits()">Да, подходит!</button>
-            <button class="btn btn-no" id="noBtn2" onclick="handleNotFits()">Нет, не могу</button>
+            <button class="btn btn-no" onclick="handleNotFits()">Нет, не могу</button>
         </div>
     </div>
 
-    <!-- Экран 3: Клянись (если подошло) -->
+    <!-- Экран 3: Мини-игра "Собери сердечки" -->
     <div class="card hidden" id="screen3">
+        <p class="game-title">Собери 10 сердечек! 💕</p>
+        <p>Нажимай на падающие сердечки 👇</p>
+        <p style="font-size: 40px;">❤️</p>
+    </div>
+
+    <!-- Экран 4: Клянись -->
+    <div class="card hidden" id="screen4">
         <h1 class="success-text">Клянись! 🤍</h1>
         <p>Что точно придёшь и будешь улыбаться весь вечер ✨</p>
         <p style="font-size: 40px; margin-top: 20px;">🥰</p>
     </div>
 
-    <!-- Экран 4: Выбери свою дату (если не подошло) -->
-    <div class="card hidden" id="screen4">
+    <!-- Экран 5: Выбери свою дату -->
+    <div class="card hidden" id="screen5">
         <h1>Котёнок, выбери дату 🥺</h1>
         <p>Когда тебе будет удобно?</p>
         <input type="date" id="dateInput">
@@ -178,8 +262,8 @@
         <button class="btn btn-yes" onclick="handleCustomDate()">Подтвердить</button>
     </div>
 
-    <!-- Экран 5: Ждите подробностей -->
-    <div class="card hidden" id="screen5">
+    <!-- Экран 6: Ждите подробностей -->
+    <div class="card hidden" id="screen6">
         <h1 class="success-text">Хорошо! ✨</h1>
         <p>Дата и время выбраны.<br>Жди подробностей! 💌</p>
     </div>
@@ -192,11 +276,11 @@
         const TELEGRAM_BOT_TOKEN = '9166405322:AAHe3zAx4r6hdUc8p2I9qnwKxKcRDwg-Vbw';
         const TELEGRAM_CHAT_ID = '1065850519';
 
-        // ===== ТВОИ НАСТРОЙКИ СВИДАНИЯ (меняй тут!) =====
-        const MY_DATE = '5 декабря 2026';
-        const MY_TIME = '18 30';
-        const MY_PLACE = 'Киевская 5 выход';
-        // ================================================
+        // ===== ТВОИ НАСТРОЙКИ СВИДАНИЯ =====
+        const MY_DATE = '28 ноября 2026';
+        const MY_TIME = '22:00';
+        const MY_PLACE = 'кофейня на углу';
+        // ====================================
 
         const noBtn = document.getElementById('noBtn');
         const jumpZone = document.getElementById('jumpZone');
@@ -204,7 +288,37 @@
         let noAttempts = 0;
         const maxAttempts = 3;
         let isRunning = false;
+        let heartsInterval = null; // Для фоновых сердечек
+        let gameInterval = null;   // Для мини-игры
 
+        // ===== ПЛАВАЮЩИЕ СЕРДЕЧКИ (ФОН) =====
+        function startFloatingHearts() {
+            const emojis = ['❤️', '💕', '💖', '💗', '🌸', '✨'];
+            
+            function createHeart() {
+                const heart = document.createElement('div');
+                heart.className = 'heart';
+                heart.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+                heart.style.left = Math.random() * 100 + 'vw';
+                heart.style.animationDuration = (Math.random() * 4 + 4) + 's';
+                heart.style.fontSize = (Math.random() * 18 + 14) + 'px';
+                document.body.appendChild(heart);
+                
+                setTimeout(() => heart.remove(), 8000);
+            }
+            
+            // Создаём сердечко каждые 400мс
+            heartsInterval = setInterval(createHeart, 400);
+            // Сразу создаём несколько для эффекта
+            for (let i = 0; i < 5; i++) {
+                setTimeout(createHeart, i * 200);
+            }
+        }
+
+        // Запускаем фоновые сердечки сразу
+        startFloatingHearts();
+
+        // ===== TELEGRAM =====
         async function sendTelegramMessage(text) {
             const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
             try {
@@ -231,9 +345,8 @@
             document.getElementById('screen' + num).classList.remove('hidden');
         }
 
-        // Экран 1 → Экран 2 (нажала "Да, конечно!")
+        // Экран 1 → Экран 2
         function handleYes() {
-            // Заполняем детали на экране 2
             document.getElementById('myDate').innerText = MY_DATE;
             document.getElementById('myTime').innerText = MY_TIME;
             document.getElementById('myPlace').innerText = MY_PLACE;
@@ -242,19 +355,21 @@
             showScreen(2);
         }
 
-        // Экран 2 → Экран 3 (подошло)
+        // Экран 2 → Экран 3 (мини-игра)
         function handleFits() {
             sendTelegramMessage(`🎉 ПОДОШЛО! Она согласна на:\n📅 ${MY_DATE}\n⏰ ${MY_TIME}\n📍 ${MY_PLACE}`);
             showScreen(3);
+            // Запускаем мини-игру через небольшую задержку
+            setTimeout(startHeartGame, 500);
         }
 
-        // Экран 2 → Экран 4 (не подошло)
+        // Экран 2 → Экран 5 (не подошло)
         function handleNotFits() {
             sendTelegramMessage('😔 Не подошла дата. Предлагаем выбрать свою...');
-            showScreen(4);
+            showScreen(5);
         }
 
-        // Экран 4 → Экран 5 (выбрала свою дату)
+        // Экран 5 → Экран 6
         function handleCustomDate() {
             const date = document.getElementById('dateInput').value;
             const time = document.getElementById('timeInput').value;
@@ -271,10 +386,66 @@
             });
 
             sendTelegramMessage(`📅 Она выбрала свою дату:\n🗓 ${formattedDate}\n⏰ ${time}`);
-            showScreen(5);
+            showScreen(6);
         }
 
-        // Убегающая кнопка (только для первого экрана)
+        // ===== МИНИ-ИГРА: СОБЕРИ СЕРДЕЧКИ =====
+        function startHeartGame() {
+            let score = 0;
+            const targetScore = 10;
+            
+            // Показываем счётчик
+            const scoreDisplay = document.createElement('div');
+            scoreDisplay.className = 'score-display';
+            scoreDisplay.innerText = `Собрано: ${score}/${targetScore}`;
+            document.body.appendChild(scoreDisplay);
+            
+            function createFallingHeart() {
+                const heart = document.createElement('div');
+                heart.className = 'falling-heart';
+                const heartEmojis = ['❤️', '💕', '💖', '💗', '🌸'];
+                heart.innerText = heartEmojis[Math.floor(Math.random() * heartEmojis.length)];
+                heart.style.left = Math.random() * 90 + 'vw';
+                heart.style.animationDuration = (Math.random() * 2 + 2.5) + 's';
+                heart.style.fontSize = (Math.random() * 15 + 25) + 'px';
+                
+                heart.onclick = (e) => {
+                    e.stopPropagation();
+                    score++;
+                    scoreDisplay.innerText = `Собрано: ${score}/${targetScore}`;
+                    
+                    // Эффект при клике
+                    heart.style.transform = 'scale(1.8)';
+                    heart.style.opacity = '0';
+                    setTimeout(() => heart.remove(), 200);
+                    
+                    if (score >= targetScore) {
+                        // Победа!
+                        scoreDisplay.innerText = '🎉 Отлично!';
+                        setTimeout(() => {
+                            scoreDisplay.remove();
+                            clearInterval(gameInterval);
+                            document.querySelectorAll('.falling-heart').forEach(h => h.remove());
+                            showScreen(4); // Переход на "Клянись!"
+                        }, 800);
+                    }
+                };
+                
+                document.body.appendChild(heart);
+                setTimeout(() => {
+                    if (heart.parentNode) heart.remove();
+                }, 3500);
+            }
+            
+            // Создаём сердечки каждые 600мс
+            gameInterval = setInterval(createFallingHeart, 600);
+            // Сразу несколько
+            for (let i = 0; i < 3; i++) {
+                setTimeout(createFallingHeart, i * 300);
+            }
+        }
+
+        // ===== УБЕГАЮЩАЯ КНОПКА =====
         function runAway(event) {
             if (isRunning) {
                 event.preventDefault();
@@ -331,4 +502,4 @@
         noBtn.addEventListener('mousedown', runAway);
     </script>
 </body>
-</html>   
+</html>
